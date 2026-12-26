@@ -1,0 +1,1 @@
+"""Ball history query service."""

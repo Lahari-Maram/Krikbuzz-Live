@@ -1,0 +1,1 @@
+"""Leaderboard aggregation service."""

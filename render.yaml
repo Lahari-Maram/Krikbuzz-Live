@@ -1,0 +1,71 @@
+# Render Blueprint for KrikBuzz Live
+# IMPORTANT: Use an always-on paid plan (e.g. "starter") for the backend Web Service
+# so the live cricket simulator keeps running even when zero users visit the site.
+# Free / scale-to-zero services sleep when idle and pause live deliveries.
+
+databases:
+  - name: krikbuzz-db
+    databaseName: krikbuzz
+    user: krikbuzz_user
+    plan: basic-256mb
+
+services:
+  - type: web
+    name: krikbuzz-backend
+    runtime: python
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRE_MINUTES
+        value: "1440"
+      - key: CORS_ORIGINS
+        sync: false # Set to your deployed frontend origin, e.g. https://krikbuzz-frontend.onrender.com
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: SIMULATOR_INTERVAL_SECONDS
+        value: "3.0"
+      - key: SIMULATOR_LEASE_SECONDS
+        value: "15"
+      - key: DEMO_MATCH_ID
+        value: demo
+      - key: CHAT_MODERATION_FAIL_MODE
+        value: strict
+      - key: GEMINI_API_KEY
+        sync: false # Set securely in Render dashboard; never commit keys
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      - key: ADMIN_EMAIL
+        sync: false # Optional server-side admin seed
+      - key: ADMIN_PASSWORD
+        sync: false
+
+  - type: web
+    name: krikbuzz-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false # Set to https://<your-backend-domain>
+      - key: VITE_WS_BASE_URL
+        sync: false # Set to wss://<your-backend-domain>
+      - key: VITE_DEFAULT_MATCH_ID
+        value: demo
